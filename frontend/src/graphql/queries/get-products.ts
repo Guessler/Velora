@@ -1,12 +1,24 @@
 import { gql } from "@apollo/client";
 
 export const GET_PRODUCTS = gql`
-  query GetLocations {
-    locations {
+  query GetProducts {
+    products {
       id
-      name
+      title
+      titleEn
       description
-      photo
+      count
+      grade
+      sellerId
+      price
+      discount
+      createdAt
+      updatedAt
+      images {
+        id
+        key
+        url
+      }
     }
   }
 `;
