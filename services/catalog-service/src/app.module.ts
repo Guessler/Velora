@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { ProductModule } from './product/product.module.js';
 import { CategoryModule } from './category/category.module.js';
 import { BrandModule } from './brand/brand.module.js';
+import { StorageModule } from './storage/storage.module.js';
 import { JwtModule } from '@nestjs/jwt';
 import awsConfig from './config/aws.config.js';
 import { ConfigModule } from '@nestjs/config';
@@ -45,6 +46,7 @@ import { ConfigModule } from '@nestjs/config';
     ProductModule,
     CategoryModule,
     BrandModule,
+    StorageModule,
   ],
   controllers: [AppController],
   providers: [AppService],

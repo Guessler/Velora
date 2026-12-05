@@ -10,7 +10,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-type UploadedFile = {
+export type UploadedFile = {
   originalname: string;
   mimetype: string;
   buffer: Buffer;
@@ -22,8 +22,13 @@ export class S3Service {
   private readonly bucket: string;
 
   constructor(private readonly configService: ConfigService) {
+    const endpoint = configService.get<string>('aws.endpoint');
+
     this.s3Client = new S3Client({
       region: configService.getOrThrow<string>('aws.region'),
+      // Без endpoint SDK идёт на s3.<region>.amazonaws.com, что для reg.ru
+      // заканчивается ENOTFOUND. forcePathStyle нужен S3-совместимым API.
+      ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
       credentials: {
         accessKeyId: configService.getOrThrow<string>('aws.accessKeyId'),
         secretAccessKey: configService.getOrThrow<string>(
@@ -49,6 +54,7 @@ export class S3Service {
 
     return key;
   }
+
   async getSignedUrl(key: string): Promise<string> {
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
     return getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
@@ -58,19 +64,5 @@ export class S3Service {
     await this.s3Client.send(
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
-  }
-
-  async generateUploadPresignedUrl(
-    fileName: string,
-    contentType: string,
-  ): Promise<{ url: string; key: string }> {
-    const key = `${randomUUID()}${extname(fileName)}`;
-    const command = new PutObjectCommand({
-      Bucket: this.bucket,
-      Key: key,
-      ContentType: contentType,
-    });
-    const url = await getSignedUrl(this.s3Client, command, { expiresIn: 300 });
-    return { url, key };
   }
 }
