@@ -1,4 +1,12 @@
-import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import {
+  Args,
+  Context,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from '@nestjs/graphql';
 import { ProductService } from './product.service.js';
 import { Product } from './model/product.model.js';
 import { CreateProductInput } from './dto/create-product.input.js';
@@ -6,10 +14,26 @@ import { UpdateProductInput } from './dto/update-product.input.js';
 import { UseGuards } from '@nestjs/common';
 import { RolesGuard, type AuthUser } from '../auth/role.guard.js';
 import { PaginationDto } from './dto/pagination.dto.js';
+import { ProductImage } from './model/product-image.entity.js';
+import { S3Service } from '../storage/s3.service.js';
 
 @Resolver(() => Product)
 export class ProductResolver {
-  constructor(private readonly productService: ProductService) {}
+  constructor(
+    private readonly productService: ProductService,
+    private readonly s3Service: S3Service,
+  ) {}
+
+  @ResolveField(() => [ProductImage])
+  async images(@Parent() product: Product) {
+    return Promise.all(
+      (product.images ?? []).map(async (image) => ({
+        id: image.id,
+        key: image.key,
+        url: await this.s3Service.getSignedUrl(image.key),
+      })),
+    );
+  }
 
   @Query(() => [Product], { name: 'products' })
   async getProducts(@Args() paginationDto: PaginationDto) {

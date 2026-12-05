@@ -7,9 +7,6 @@ export class CreateProductInput {
   @Field()
   description: string;
 
-  @Field()
-  image: string;
-
   @Field(() => Int)
   count: number;
 

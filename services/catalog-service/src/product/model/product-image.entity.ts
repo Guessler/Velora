@@ -1,3 +1,5 @@
+import { Field, ObjectType } from '@nestjs/graphql';
+import { GraphQLUUID } from 'graphql-scalars';
 import {
   Column,
   Entity,
@@ -6,13 +8,21 @@ import {
 } from "typeorm";
 import { Product } from "./product.model.js";
 import type { Relation } from 'typeorm';
+
+@ObjectType()
 @Entity("product_image")
 export class ProductImage {
   @PrimaryGeneratedColumn("uuid")
+  @Field(() => GraphQLUUID)
   id: string;
 
   @Column()
+  @Field()
   key: string;
+
+  // Вычисляется в ProductResolver через presigned URL, в БД не хранится.
+  @Field({ nullable: true })
+  url?: string;
 
   @ManyToOne(() => Product, (product) => product.images, {
     onDelete: "CASCADE",

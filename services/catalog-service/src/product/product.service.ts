@@ -8,6 +8,7 @@ import { assertOwner, type AuthUser } from '../auth/role.guard.js';
 import { PaginationDto } from './dto/pagination.dto.js';
 import { S3Service } from '../storage/s3.service.js';
 import { ProductImage } from './model/product-image.entity.js';
+import { TranslateService } from '../translation/translation.service.js';
 @Injectable()
 export class ProductService {
   constructor(
@@ -16,25 +17,27 @@ export class ProductService {
     private readonly s3Service: S3Service,
     @InjectRepository(ProductImage)
     private readonly productImages: Repository<ProductImage>,
+    private readonly translateService: TranslateService
   ) {}
 
-  async findAll(paginationDto: PaginationDto) {
+  async findAll(paginationDto: PaginationDto): Promise<Product[]> {
     const { limit = 100, offset = 0 } = paginationDto;
 
-    const [products, total] = await this.products.findAndCount({
+    return this.products.find({
       take: limit,
       skip: offset,
       order: { id: 'ASC' },
+      relations: {
+        images: true,
+      },
     });
-
-    return {
-      data: products,
-      count: total,
-    };
   }
 
   async findOneById(id: string) {
-    const product = await this.products.findOneBy({ id });
+    const product = await this.products.findOne({
+      where: { id },
+      relations: { images: true },
+    });
 
     if (!product) {
       throw new NotFoundException(`Product ${id} not found`);
@@ -45,15 +48,19 @@ export class ProductService {
 
   async create(input: CreateProductInput, user: AuthUser) {
     const { imageKeys, ...productData } = input;
-
+    const titleEn = this.translateService.translateToEn(input.title);
     const product = this.products.create({
       ...productData,
+      titleEn,
+      sellerId: user.sub,
       images: (imageKeys ?? []).map((key) =>
         this.productImages.create({ key }),
       ),
     });
 
-    return this.products.save(product);
+    const saved = await this.products.save(product);
+
+    return this.findOneById(saved.id);
   }
 
   async update(id: string, input: UpdateProductInput, user: AuthUser) {
@@ -61,6 +68,10 @@ export class ProductService {
     assertOwner(product.sellerId, user);
 
     const { imageKeys, ...productData } = input;
+
+    if (productData.title !== undefined && productData.title !== product.title) {
+      product.titleEn = this.translateService.translateToEn(productData.title);
+    }
 
     Object.assign(product, productData);
 
@@ -70,7 +81,9 @@ export class ProductService {
       );
     }
 
-    return this.products.save(product);
+    await this.products.save(product);
+
+    return this.findOneById(id);
   }
 
   async remove(id: string, user: AuthUser) {

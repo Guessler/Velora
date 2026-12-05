@@ -4,10 +4,11 @@ import { Product } from './model/product.model.js';
 import { ProductImage } from './model/product-image.entity.js';
 import { ProductService } from './product.service.js';
 import { ProductResolver } from './product.resolver.js';
-import { S3Service } from '../storage/s3.service.js';
+import { StorageModule } from '../storage/storage.module.js';
+import { TranslateService } from '../translation/translation.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, ProductImage])],
-  providers: [ProductResolver, ProductService, S3Service],
+  imports: [TypeOrmModule.forFeature([Product, ProductImage]), StorageModule],
+  providers: [ProductResolver, ProductService, TranslateService],
 })
 export class ProductModule {}

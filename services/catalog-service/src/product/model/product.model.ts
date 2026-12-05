@@ -25,11 +25,11 @@ export class Product {
 
   @Column()
   @Field()
-  image: string;
-
-  @Column()
-  @Field()
   title: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  @Field(() => String, { nullable: true })
+  titleEn?: string | null;
 
   @Column('text')
   @Field()
@@ -64,6 +64,7 @@ export class Product {
   @OneToMany(() => ProductImage, (image) => image.product, {
     cascade: true,
   })
+  @Field(() => [ProductImage])
   images: Relation<ProductImage[]>;
 
   @CreateDateColumn()
