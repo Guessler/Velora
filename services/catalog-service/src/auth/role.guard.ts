@@ -7,12 +7,31 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { Role, ROLES_KEY } from './roles.decorator.js';
 import { GqlExecutionContext } from '@nestjs/graphql';
+import { Role, ROLES_KEY } from './roles.decorator.js';
 
 export interface AuthUser {
   sub: string;
   role?: string;
+}
+
+export type AuthRequest = {
+  cookies?: Record<string, string | undefined>;
+  headers: { authorization?: string };
+  user?: Record<string, unknown>;
+};
+
+function readAccessToken(request: AuthRequest): string | undefined {
+  const cookieToken = request.cookies?.access_token;
+
+  if (typeof cookieToken === 'string' && cookieToken.length > 0) {
+    return cookieToken;
+  }
+
+  const authorization = request.headers.authorization;
+  const match = authorization ? /^Bearer\s+(.+)$/i.exec(authorization) : null;
+
+  return match?.[1]?.trim() || undefined;
 }
 
 export function assertOwner(
@@ -25,6 +44,10 @@ export function assertOwner(
   }
 }
 
+/**
+ * Проверяет access-токен на каждом защищённом resolver'е.
+ * Обновлением токена занимается только Next-proxy; здесь только валидация.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
@@ -38,8 +61,9 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    const request =  GqlExecutionContext.create(context).getContext().req;
-    const token = request.cookies?.['access_token'];
+    const request = GqlExecutionContext.create(context).getContext()
+      .req as AuthRequest;
+    const token = readAccessToken(request);
 
     if (!token) {
       throw new UnauthorizedException('Токен не найден');
