@@ -10,6 +10,7 @@ import {
 function makeClient() {
   const httpLink = new HttpLink({
     // Use an absolute URL for SSR
+    credentials: "include",
     uri: process.env.NEXT_PUBLIC_GRAPHQL_URL,
     fetchOptions: {
       // Optional: Next.js-specific fetch options
