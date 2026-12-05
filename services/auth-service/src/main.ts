@@ -1,3 +1,4 @@
+
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
@@ -29,8 +30,13 @@ async function bootstrap() {
   });
 
   app.enableCsrfProtection({ trustedOrigins });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, transform: true }),
+  );
+
   await app.listen(port);
-  console.log(`Application is running on: http://localhost:${port}`);
+
+  console.log(`HTTP application: http://localhost:${port}`);
 }
+
 await bootstrap();
