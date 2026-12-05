@@ -25,7 +25,7 @@ export function SidebarBackdrop() {
       data-slot="sidebar-backdrop"
       aria-hidden="true"
       onClick={() => (isMobile ? setOpenMobile(false) : setOpen(false))}
-      className="fixed inset-0 z-[5] bg-black/20"
+      className="fixed inset-0 z-30 bg-black/20"
     />
   );
 }

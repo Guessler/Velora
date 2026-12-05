@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import {
   Sidebar,
@@ -11,6 +13,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 import {
@@ -33,6 +36,18 @@ import {
 } from "lucide-react";
 
 export default function AppSidebar() {
+  const pathname = usePathname();
+  const previousPathname = useRef(pathname);
+  const { setOpen, setOpenMobile } = useSidebar();
+
+  useEffect(() => {
+    if (previousPathname.current === pathname) return;
+
+    previousPathname.current = pathname;
+    setOpen(false);
+    setOpenMobile(false);
+  }, [pathname, setOpen, setOpenMobile]);
+
   return (
     <Sidebar className="z-40 mt-24.5">
       <SidebarContent>

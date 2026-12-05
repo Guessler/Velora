@@ -15,7 +15,7 @@ export default async function Header() {
   const cookieStore = await cookies();
   const token = cookieStore.get("access_token");
   return (
-    <header className="relative z-20 w-full border-b border-neutral-200 bg-white">
+    <header className="relative z-40 w-full border-b border-neutral-200 bg-white">
       <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:h-24 lg:flex-nowrap lg:gap-10 lg:py-0">
         <div className="flex shrink-0 items-center gap-3 justify-between w-full sm:w-auto">
           <Link
