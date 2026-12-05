@@ -1,6 +1,6 @@
 import { Field, ObjectType, Int } from '@nestjs/graphql';
 import { GraphQLUUID } from 'graphql-scalars';
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity("brand")
 @ObjectType()
@@ -33,11 +33,11 @@ export class Brand {
   @Field(() => Boolean)
   isActive: boolean;
 
-  @Column()
+  @CreateDateColumn()
   @Field(() => Date)
   createdAt: Date;
 
-  @Column()
+  @UpdateDateColumn()
   @Field(() => Date)
   updatedAt: Date;
 }

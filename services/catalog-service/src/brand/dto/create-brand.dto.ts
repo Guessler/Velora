@@ -14,9 +14,6 @@ export class CreateBrandInput {
   @Field(() => String)
   website: string;
 
-  @Field(() => String)
-  sortOrder: string; // придумать че-та
-
   @Field(() => Boolean)
   isActive: boolean;
 }
