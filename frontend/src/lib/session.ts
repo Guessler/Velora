@@ -1,8 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-
-const AUTH_SERVICE_URL =
-  process.env.AUTH_SERVICE_URL ?? "http://localhost:3100";
+import { jwtVerify } from "jose";
 
 export type AuthTokens = {
   accessToken: string;
@@ -21,6 +19,11 @@ const cookieOptions = {
   sameSite: "lax" as const,
   path: "/",
 };
+
+// Только серверная переменная: NEXT_PUBLIC_* попадает в клиентский бандл,
+// а это секрет подписи access-токена.
+const secretKey = process.env.JWT_SECRET;
+const encodedKey = new TextEncoder().encode(secretKey);
 
 export async function createSession(tokens: AuthTokens) {
   const store = await cookies();
@@ -51,42 +54,13 @@ export async function getCookieHeader() {
   return (await cookies()).toString();
 }
 
-/**
- * Обновляет пару токенов и перезаписывает куки.
- * Только Server Action или Route Handler: в Server Component cookies().set() запрещён.
- */
-export async function refreshSession(): Promise<boolean> {
-  const refreshToken = await getRefreshToken();
-
-  if (!refreshToken) {
-    return false;
-  }
-
+export async function decrypt(session: string | undefined = '') {
   try {
-    const response = await fetch(`${AUTH_SERVICE_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      // 401 — токен мёртв, чистим. 500/сеть не трогаем, иначе разлогин при сбое сервиса.
-      if (response.status === 401) {
-        await deleteSession();
-      }
-      return false;
-    }
-
-    const tokens = (await response.json()) as AuthTokens;
-
-    if (!tokens?.accessToken || !tokens.refreshToken) {
-      return false;
-    }
-
-    await createSession(tokens);
-    return true;
-  } catch {
-    return false;
+    const { payload } = await jwtVerify(session, encodedKey, {
+      algorithms: ['HS256'],
+    })
+    return payload
+  } catch (error) {
+    console.log('Failed to verify session')
   }
 }

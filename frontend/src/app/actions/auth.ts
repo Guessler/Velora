@@ -6,11 +6,8 @@ import {
   SigninFormSchema,
   SignupFormSchema,
 } from "@/lib/definitions";
-import {
-  createSession,
-  deleteSession,
-  getRefreshToken,
-} from "@/lib/session";
+import { createSession, deleteSession, getRefreshToken } from "@/lib/session";
+import { requestRefresh } from "@/lib/auth-refresh";
 
 const AUTH_SERVICE_URL =
   process.env.AUTH_SERVICE_URL ?? "http://localhost:3100";
@@ -109,6 +106,28 @@ export async function signin(
   }
 
   redirect("/");
+}
+
+export async function refresh(): Promise<void> {
+  const refreshToken = await getRefreshToken();
+
+  if (!refreshToken) {
+    await deleteSession();
+    redirect("/auth/sign-in");
+  }
+
+  const result = await requestRefresh(refreshToken);
+
+  if (result === "invalid") {
+    await deleteSession();
+    redirect("/auth/sign-in");
+  }
+
+  if (result === "error") {
+    return;
+  }
+
+  await createSession(result);
 }
 
 export async function logout(): Promise<void> {
