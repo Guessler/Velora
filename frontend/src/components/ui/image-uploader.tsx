@@ -1,91 +1,211 @@
 
 "use client";
 
-import { useRef } from "react";
-import { UploadCloud, X } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { UploadCloud, X, ImagePlus } from "lucide-react";
 
-interface ImageUploaderProps {
-  value: File | null;
-  onChange: (file: File | null) => void;
+interface BaseProps {
   label?: string;
   description?: string;
   minHeight?: string;
+  maxFiles?: number;
 }
 
-export function ImageUploader({
-  value,
-  onChange,
-  label = "Изображение",
-  description = "PNG, JPG или WEBP",
-  minHeight = "min-h-[320px]",
-}: ImageUploaderProps) {
+interface SingleImageUploaderProps extends BaseProps {
+  multiple?: false;
+  value: File | null;
+  onChange: (file: File | null) => void;
+}
+
+interface MultipleImageUploaderProps extends BaseProps {
+  multiple: true;
+  value: File[];
+  onChange: (files: File[]) => void;
+}
+
+type ImageUploaderProps =
+  | SingleImageUploaderProps
+  | MultipleImageUploaderProps;
+
+const ALLOWED_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+];
+
+export function ImageUploader(props: ImageUploaderProps) {
+  const {
+    label = "Изображение",
+    description = "PNG, JPG или WEBP",
+    minHeight = "min-h-[320px]",
+    maxFiles = 10,
+  } = props;
+
+  const multiple = props.multiple === true;
+
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const imageUrl = value ? URL.createObjectURL(value) : null;
+  const files = useMemo<File[]>(
+    () =>
+      props.multiple
+        ? props.value
+        : props.value
+          ? [props.value]
+          : [],
+    [props.value, props.multiple]
+  );
+
+  const previews = useMemo(
+    () => files.map((file) => URL.createObjectURL(file)),
+    [files]
+  );
+
+  useEffect(() => {
+    return () => {
+      previews.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [previews]);
+
+  const handleChange = (selectedFiles: FileList | null) => {
+    if (!selectedFiles) return;
+
+    const validFiles = Array.from(selectedFiles).filter((file) => {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        alert(`${file.name}: неподдерживаемый формат`);
+        return false;
+      }
+
+      return true;
+    });
+
+    if (multiple && props.multiple) {
+      const remaining = maxFiles - props.value.length;
+
+      if (remaining <= 0) {
+        alert(`Можно загрузить максимум ${maxFiles} изображений`);
+        return;
+      }
+
+      const nextFiles = validFiles.slice(0, remaining);
+
+      if (validFiles.length > remaining) {
+        alert(`Можно добавить ещё ${remaining} изображений`);
+      }
+
+      props.onChange([...props.value, ...nextFiles]);
+    } else if (!multiple && !props.multiple) {
+      const file = validFiles[0];
+
+      if (file) {
+        props.onChange(file);
+      }
+    }
+
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+  };
+
+  const removeImage = (index: number) => {
+    if (multiple && props.multiple) {
+      props.onChange(
+        props.value.filter((_, i) => i !== index)
+      );
+    } else if (!multiple && !props.multiple) {
+      props.onChange(null);
+    }
+  };
+
+  const canAddMore = multiple
+    ? files.length < maxFiles
+    : files.length === 0;
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="text-sm font-semibold text-gray-800">
-        {label}
-      </label>
+      <div className="flex items-center justify-between">
+        <label className="text-sm font-semibold text-gray-800">
+          {label}
+        </label>
+
+        {multiple && (
+          <span className="text-xs text-gray-400">
+            {files.length}/{maxFiles}
+          </span>
+        )}
+      </div>
 
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept={ALLOWED_TYPES.join(",")}
+        multiple={multiple}
         className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onChange(file);
-        }}
+        onChange={(e) => handleChange(e.target.files)}
       />
 
-      <div
-        onClick={() => inputRef.current?.click()}
-        className={`relative group w-full ${minHeight} rounded-2xl border-2 border-dashed border-gray-300 hover:border-gray-500 bg-gray-50 hover:bg-gray-100 transition-all cursor-pointer overflow-hidden flex items-center justify-center`}
-      >
-        {imageUrl ? (
-          <>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {files.map((file, index) => (
+          <div
+            key={`${file.name}-${file.lastModified}-${index}`}
+            className={`relative group aspect-square rounded-xl border border-gray-200 bg-gray-50 overflow-hidden ${
+              !multiple ? minHeight : ""
+            }`}
+          >
             <img
-              src={imageUrl}
-              alt="Предпросмотр изображения"
-              className="absolute inset-0 w-full h-full object-contain p-8"
+              src={previews[index]}
+              alt={`Изображение ${index + 1}`}
+              className="w-full h-full object-contain p-2"
             />
+
+            {multiple && index === 0 && (
+              <span className="absolute bottom-2 left-2 text-xs font-medium bg-white/90 rounded-md px-2 py-1">
+                Главное
+              </span>
+            )}
 
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange(null);
-                if (inputRef.current) {
-                  inputRef.current.value = "";
-                }
-              }}
-              className="absolute top-3 right-3 p-2 rounded-full bg-white border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-100"
+              onClick={() => removeImage(index)}
+              className="absolute top-2 right-2 p-2 rounded-full bg-white border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-100 transition"
+              aria-label="Удалить изображение"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
-          </>
-        ) : (
-          <div className="flex flex-col items-center text-center px-6">
-            <div className="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm mb-5">
-              <UploadCloud className="w-9 h-9 text-gray-500" />
+          </div>
+        ))}
+
+        {canAddMore && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className={`group w-full ${
+              !multiple ? minHeight : "aspect-square"
+            } rounded-xl border-2 border-dashed border-gray-300 hover:border-gray-500 bg-gray-50 hover:bg-gray-100 transition flex flex-col items-center justify-center text-center p-4`}
+          >
+            <div className="p-4 rounded-xl bg-white border border-gray-200 mb-3">
+              {multiple ? (
+                <ImagePlus className="w-7 h-7 text-gray-500" />
+              ) : (
+                <UploadCloud className="w-8 h-8 text-gray-500" />
+              )}
             </div>
 
-            <p className="text-lg font-semibold text-gray-800">
-              Загрузите изображение
-            </p>
+            <span className="text-sm font-semibold text-gray-800">
+              {multiple ? "Добавить фото" : "Загрузить изображение"}
+            </span>
 
-            <p className="text-sm text-gray-500 mt-2">
-              Нажмите, чтобы выбрать файл
-            </p>
-
-            <span className="text-xs text-gray-400 mt-5">
+            <span className="text-xs text-gray-400 mt-2">
               {description}
             </span>
-          </div>
+          </button>
         )}
       </div>
+
+      {multiple && (
+        <p className="text-xs text-gray-400">
+          Первое изображение будет использоваться как обложка товара
+        </p>
+      )}
     </div>
   );
 }

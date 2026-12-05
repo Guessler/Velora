@@ -1,78 +1,90 @@
-
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ImagePlus, UploadCloud, X } from "lucide-react";
+import { ImagePlus } from "lucide-react";
+import { useMutation } from "@apollo/client/react";
+import { CREATE_PRODUCT } from "@/graphql/mutations/product";
+import { ImageUploader } from "@/components/ui/image-uploader";
+
+const API_URL = (
+  process.env.NEXT_PUBLIC_GRAPHQL_URL ?? "http://localhost:3101/graphql"
+).replace(/\/graphql$/, "");
+
+async function uploadImages(files: File[]): Promise<string[]> {
+  const body = new FormData();
+  files.forEach((file) => body.append("files", file));
+
+  const response = await fetch(`${API_URL}/storage/upload`, {
+    method: "POST",
+    body,
+    credentials: "include",
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !Array.isArray(data?.keys)) {
+    const message = Array.isArray(data?.message)
+      ? data.message.join(", ")
+      : data?.message;
+
+    throw new Error(message ?? "Не удалось загрузить изображения");
+  }
+
+  return data.keys as string[];
+}
 
 export default function CreatePage() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [images, setImages] = useState<File[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
-  const [file, setFile] = useState<File | null>(null);
-
-  const image = useMemo(() => {
-    return file ? URL.createObjectURL(file) : null;
-  }, [file]);
-
-  useEffect(() => {
-    return () => {
-      if (image) {
-        URL.revokeObjectURL(image);
-      }
-    };
-  }, [image]);
+  const [createProduct, { loading, error }] = useMutation(CREATE_PRODUCT);
 
   const inputClassName =
     "w-full h-14 px-4 text-base text-gray-900 placeholder:text-gray-400 bg-white border border-gray-300 rounded-xl shadow-sm focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-gray-200";
 
   const labelClassName = "text-sm font-semibold text-gray-800";
 
-  const handleImageChange = (selectedFile?: File) => {
-    if (!selectedFile) return;
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
 
-    const allowedTypes = [
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-    ];
+    const form = new FormData(e.currentTarget);
 
-    if (!allowedTypes.includes(selectedFile.type)) {
-      alert("Поддерживаются только PNG, JPG и WEBP");
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-
+    if (images.length === 0) {
+      alert("Добавьте хотя бы одну фотографию товара");
       return;
     }
 
-    setFile(selectedFile);
-  };
+    setUploadError(null);
+    setUploading(true);
 
-  const removeImage = () => {
-    setFile(null);
+    try {
+      const imageKeys = await uploadImages(images);
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+      await createProduct({
+        variables: {
+          input: {
+            title: form.get("title"),
+            description: form.get("description"),
+            count: Number(form.get("count")),
+            price: Number(form.get("price")),
+            discount: form.get("discount")
+              ? Number(form.get("discount"))
+              : null,
+            imageKeys,
+          },
+        },
+      });
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : "Не удалось создать товар",
+      );
+      console.error(err);
+    } finally {
+      setUploading(false);
     }
-  };
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const formData = new FormData(e.currentTarget);
-
-    const productData = {
-      name: formData.get("name"),
-      description: formData.get("description"),
-      quantity: Number(formData.get("quantity") || 0),
-      price: Number(formData.get("price") || 0),
-      discount: Number(formData.get("discount") || 0),
-      image: file,
-    };
-
-    console.log(productData);
   };
 
   return (
@@ -92,77 +104,31 @@ export default function CreatePage() {
         className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-8 rounded-3xl border border-gray-200 bg-white p-5 sm:p-8 lg:p-10 shadow-sm"
       >
         <div className="flex flex-col gap-3">
-          <label className={labelClassName}>
-            Изображение товара
-          </label>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) => handleImageChange(e.target.files?.[0])}
+          <ImageUploader
+            multiple
+            value={images}
+            onChange={setImages}
+            maxFiles={10}
+            label="Фотографии товара"
+            description="PNG, JPG или WEBP"
+            minHeight="min-h-[480px]"
           />
 
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className="relative group w-full min-h-[320px] lg:min-h-[480px] rounded-2xl border-2 border-dashed border-gray-300 hover:border-gray-500 bg-gray-50 hover:bg-gray-100 transition-all cursor-pointer overflow-hidden flex items-center justify-center"
-          >
-            {image ? (
-              <>
-                <img
-                  src={image}
-                  alt="Предпросмотр товара"
-                  className="absolute inset-0 w-full h-full object-contain p-4"
-                />
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeImage();
-                  }}
-                  className="absolute top-3 right-3 p-2 rounded-full bg-white border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-100 transition"
-                  aria-label="Удалить изображение"
-                >
-                  <X size={18} />
-                </button>
-              </>
-            ) : (
-              <div className="flex flex-col items-center text-center px-6">
-                <div className="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm mb-5 group-hover:shadow-md transition">
-                  <UploadCloud className="w-9 h-9 text-gray-500" />
-                </div>
-
-                <p className="text-lg font-semibold text-gray-800">
-                  Перетащите изображение сюда
-                </p>
-
-                <p className="text-sm text-gray-500 mt-2">
-                  или нажмите, чтобы выбрать файл
-                </p>
-
-                <span className="text-xs text-gray-400 mt-5">
-                  PNG, JPG или WEBP
-                </span>
-              </div>
-            )}
-          </div>
-
           <p className="text-xs text-gray-400">
-            Рекомендуется использовать качественное изображение товара
-        </p>
+            Рекомендуется использовать качественные изображения товара. Первое
+            изображение будет главным.
+          </p>
         </div>
 
         <div className="flex flex-col gap-6">
           <div className="space-y-2">
-            <label htmlFor="name" className={labelClassName}>
+            <label htmlFor="title" className={labelClassName}>
               Название товара
             </label>
 
             <Input
-              id="name"
-              name="name"
+              id="title"
+              name="title"
               type="text"
               placeholder="Например, Футболка Oversize"
               required
@@ -186,13 +152,13 @@ export default function CreatePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <label htmlFor="quantity" className={labelClassName}>
+              <label htmlFor="count" className={labelClassName}>
                 Количество товара
               </label>
 
               <Input
-                id="quantity"
-                name="quantity"
+                id="count"
+                name="count"
                 type="number"
                 min="0"
                 placeholder="100"
@@ -235,13 +201,24 @@ export default function CreatePage() {
             />
           </div>
 
+          {(uploadError || error) && (
+            <p className="text-sm text-red-500">
+              {uploadError ?? `Не удалось создать товар: ${error?.message}`}
+            </p>
+          )}
+
           <div className="pt-3 mt-auto">
             <Button
               type="submit"
+              disabled={loading || uploading || images.length === 0}
               className="w-full h-14 text-base font-semibold rounded-xl"
             >
               <ImagePlus className="w-5 h-5 mr-2" />
-              Создать товар
+              {uploading
+                ? "Загрузка изображений..."
+                : loading
+                  ? "Создание товара..."
+                  : "Создать товар"}
             </Button>
           </div>
         </div>
