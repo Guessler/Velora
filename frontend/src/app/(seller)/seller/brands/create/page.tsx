@@ -1,16 +1,11 @@
-
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  UploadCloud,
-  X,
-  ImagePlus,
-  Globe,
-  ArrowUpDown,
-} from "lucide-react";
+import { UploadCloud, X, ImagePlus, Globe, ArrowUpDown } from "lucide-react";
+import { CREATE_BRAND } from "@/graphql/mutations/brand";
+import { useMutation } from "@apollo/client/react";
 
 export default function CreateBrandPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -66,23 +61,31 @@ export default function CreateBrandPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const [createBrand, { loading, error }] = useMutation(CREATE_BRAND);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const formData = new FormData(e.currentTarget);
+    const form = new FormData(e.currentTarget);
 
-    const brandData = {
-      name: formData.get("name"),
-      slug: formData.get("slug"),
-      website: formData.get("website"),
-      sortOrder: Number(formData.get("sortOrder") || 0),
-      isActive,
-      logo: file,
-    };
-
-    console.log(brandData);
+    try {
+      await createBrand({
+        variables: {
+          input: {
+            name: form.get("name"),
+            slug: form.get("slug"),
+            website: form.get("website"),
+            logo: 'null',
+            isActive,
+          },
+        },
+      });
+    } catch (err) {
+      console.error(err);
+    }
   };
-
+  if (loading) return "Submitting...";
+  if (error) return `Submission error! ${error.message}`;
   return (
     <div className="w-full max-w-screen-2xl mx-auto p-4 sm:p-8 pt-8">
       <div className="mb-8">
@@ -156,8 +159,7 @@ export default function CreateBrandPage() {
           </div>
 
           <p className="text-xs text-gray-400">
-            Рекомендуется использовать квадратное изображение с прозрачным
-            фоном
+            Рекомендуется использовать квадратное изображение с прозрачным фоном
           </p>
         </div>
 
