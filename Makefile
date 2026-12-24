@@ -1,18 +1,24 @@
-.PHONY: start frontend catalog auth
+.PHONY: start frontend catalog auth install
 
-# Запустит фронтенд и оба микросервиса одновременно (по команде make)
+# Запускает фронтенд и все microservices одновременно (по команде make).
 start:
-	(cd ./frontend && npm run start) & \
-	(cd ./server/catalog-service && pnpm run start:dev) & \
-	(cd ./server/auth-service && pnpm run start:dev) & \
+	(cd ./frontend && npm run dev) & \
+	(cd ./services/catalog-service && pnpm run start:dev) & \
+	(cd ./services/auth-service && pnpm run start:dev) & \
 	wait
 
-# Отдельные команды, если нужно запустить только один сервис
+# Отдельные команды, если нужно запустить только один сервис.
 frontend:
-	cd ./frontend && npm run start
+	cd ./frontend && npm run dev
 
 catalog:
-	cd ./server/catalog-service && pnpm run start:dev
+	cd ./services/catalog-service && pnpm run start:dev
 
 auth:
-	cd ./server/auth-service && pnpm run start:dev
+	cd ./services/auth-service && pnpm run start:dev
+
+# Устанавливает зависимости во всех проектах репозитория.
+install:
+	cd ./frontend && npm install
+	cd ./services/catalog-service && pnpm install
+	cd ./services/auth-service && pnpm install
