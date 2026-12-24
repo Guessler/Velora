@@ -26,10 +26,17 @@ export class ProductResolver {
 
   @ResolveField(() => [ProductImage])
   async images(@Parent() product: Product) {
+    const sortedImages = [...(product.images ?? [])].sort((a, b) => {
+      const positionDiff = (a.position ?? 0) - (b.position ?? 0);
+      if (positionDiff !== 0) return positionDiff;
+      return a.id.localeCompare(b.id);
+    });
+
     return Promise.all(
-      (product.images ?? []).map(async (image) => ({
+      sortedImages.map(async (image) => ({
         id: image.id,
         key: image.key,
+        position: image.position ?? 0,
         url: await this.s3Service.getSignedUrl(image.key),
       })),
     );

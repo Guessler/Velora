@@ -1,4 +1,6 @@
 import { InputType, Field, Int } from '@nestjs/graphql';
+import { GraphQLUUID } from 'graphql-scalars';
+
 @InputType()
 export class CreateProductInput {
   @Field()
@@ -18,4 +20,10 @@ export class CreateProductInput {
 
   @Field(() => Int, { nullable: true })
   discount?: number | null;
+
+  @Field(() => GraphQLUUID)
+  brandId: string;
+
+  @Field(() => GraphQLUUID)
+  categoryId: string;
 }

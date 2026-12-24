@@ -10,11 +10,15 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { ProductImage } from './product-image.entity.js';
+import { Brand } from '../../brand/model/brand.model.js';
+import { Category } from '../../category/model/category.model.js';
 import type { Relation } from 'typeorm';
 @Entity('products')
 @ObjectType()
@@ -52,6 +56,24 @@ export class Product {
   @Column({ name: 'seller_id', type: 'uuid', nullable: true })
   @Field(() => GraphQLUUID, { nullable: true })
   sellerId: string | null;
+
+  @Column({ name: 'brand_id', type: 'uuid', nullable: true })
+  @Field(() => GraphQLUUID, { nullable: true })
+  brandId: string | null;
+
+  @ManyToOne(() => Brand, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'brand_id' })
+  @Field(() => Brand, { nullable: true })
+  brand?: Relation<Brand> | null;
+
+  @Column({ name: 'category_id', type: 'uuid', nullable: true })
+  @Field(() => GraphQLUUID, { nullable: true })
+  categoryId: string | null;
+
+  @ManyToOne(() => Category, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'category_id' })
+  @Field(() => Category, { nullable: true })
+  category?: Relation<Category> | null;
 
   @Column({ type: 'int' })
   @Field(() => Int)

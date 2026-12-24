@@ -1,4 +1,4 @@
-import { Field, ObjectType } from '@nestjs/graphql';
+import { Field, Int, ObjectType } from '@nestjs/graphql';
 import { GraphQLUUID } from 'graphql-scalars';
 import {
   Column,
@@ -19,6 +19,10 @@ export class ProductImage {
   @Column()
   @Field()
   key: string;
+
+  @Column({ type: 'int', default: 0 })
+  @Field(() => Int)
+  position: number;
 
   // Вычисляется в ProductResolver через presigned URL, в БД не хранится.
   @Field({ nullable: true })

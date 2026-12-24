@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateProductInput } from './dto/create-product.input.js';
 import { Product } from './model/product.model.js';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -9,6 +13,9 @@ import { PaginationDto } from './dto/pagination.dto.js';
 import { S3Service } from '../storage/s3.service.js';
 import { ProductImage } from './model/product-image.entity.js';
 import { TranslateService } from '../translation/translation.service.js';
+import { Brand } from '../brand/model/brand.model.js';
+import { Category } from '../category/model/category.model.js';
+
 @Injectable()
 export class ProductService {
   constructor(
@@ -17,8 +24,32 @@ export class ProductService {
     private readonly s3Service: S3Service,
     @InjectRepository(ProductImage)
     private readonly productImages: Repository<ProductImage>,
+    @InjectRepository(Brand)
+    private readonly brands: Repository<Brand>,
+    @InjectRepository(Category)
+    private readonly categories: Repository<Category>,
     private readonly translateService: TranslateService
   ) {}
+
+  private async assertBrandExists(brandId?: string | null) {
+    if (!brandId) return;
+
+    const exists = await this.brands.existsBy({ id: brandId });
+
+    if (!exists) {
+      throw new NotFoundException(`Brand ${brandId} not found`);
+    }
+  }
+
+  private async assertCategoryExists(categoryId?: string | null) {
+    if (!categoryId) return;
+
+    const exists = await this.categories.existsBy({ id: categoryId });
+
+    if (!exists) {
+      throw new NotFoundException(`Category ${categoryId} not found`);
+    }
+  }
 
   async findAll(paginationDto: PaginationDto): Promise<Product[]> {
     const { limit = 100, offset = 0 } = paginationDto;
@@ -29,6 +60,8 @@ export class ProductService {
       order: { id: 'ASC' },
       relations: {
         images: true,
+        brand: true,
+        category: true,
       },
     });
   }
@@ -36,7 +69,7 @@ export class ProductService {
   async findOneById(id: string) {
     const product = await this.products.findOne({
       where: { id },
-      relations: { images: true },
+      relations: { images: true, brand: true, category: true },
     });
 
     if (!product) {
@@ -48,13 +81,25 @@ export class ProductService {
 
   async create(input: CreateProductInput, user: AuthUser) {
     const { imageKeys, ...productData } = input;
+
+    if (!productData.brandId) {
+      throw new BadRequestException('brandId is required');
+    }
+
+    if (!productData.categoryId) {
+      throw new BadRequestException('categoryId is required');
+    }
+
+    await this.assertBrandExists(productData.brandId);
+    await this.assertCategoryExists(productData.categoryId);
+
     const titleEn = this.translateService.translateToEn(input.title);
     const product = this.products.create({
       ...productData,
       titleEn,
       sellerId: user.sub,
-      images: (imageKeys ?? []).map((key) =>
-        this.productImages.create({ key }),
+      images: (imageKeys ?? []).map((key, index) =>
+        this.productImages.create({ key, position: index }),
       ),
     });
 
@@ -69,6 +114,14 @@ export class ProductService {
 
     const { imageKeys, ...productData } = input;
 
+    if (productData.brandId !== undefined) {
+      await this.assertBrandExists(productData.brandId);
+    }
+
+    if (productData.categoryId !== undefined) {
+      await this.assertCategoryExists(productData.categoryId);
+    }
+
     if (productData.title !== undefined && productData.title !== product.title) {
       product.titleEn = this.translateService.translateToEn(productData.title);
     }
@@ -76,8 +129,8 @@ export class ProductService {
     Object.assign(product, productData);
 
     if (imageKeys !== undefined) {
-      product.images = imageKeys.map((key) =>
-        this.productImages.create({ key }),
+      product.images = imageKeys.map((key, index) =>
+        this.productImages.create({ key, position: index }),
       );
     }
 
