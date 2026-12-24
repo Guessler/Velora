@@ -76,7 +76,7 @@ export default function SellerHeader() {
           <div className="hidden h-9 w-px bg-neutral-200 sm:block" />
 
           <Link
-            href="/"
+            href="/catalog"
             className="hidden items-center gap-2 text-sm font-medium text-neutral-700 transition hover:text-black sm:flex"
           >
             <Store size={21} strokeWidth={1.7} />

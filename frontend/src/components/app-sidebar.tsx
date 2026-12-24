@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -31,11 +31,10 @@ import {
   Info,
   Percent,
   Sparkles,
-  LogIn,
   Store,
 } from "lucide-react";
 
-export default function AppSidebar() {
+export default function AppSidebar({ account }: { account?: ReactNode }) {
   const pathname = usePathname();
   const previousPathname = useRef(pathname);
   const { setOpen, setOpenMobile } = useSidebar();
@@ -135,7 +134,7 @@ export default function AppSidebar() {
 
           <SidebarMenu>
             <SidebarMenuItem>
-              <Link href="/favorites" className="block cursor-pointer">
+              <Link href="/favourites" className="block cursor-pointer">
                 <SidebarMenuButton className="w-full cursor-pointer text-base">
                   <Heart className="size-5 shrink-0" />
                   <span>Избранное</span>
@@ -242,16 +241,7 @@ export default function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <Link href="/login" className="block cursor-pointer">
-              <SidebarMenuButton className="w-full cursor-pointer text-base">
-                <LogIn className="size-5 shrink-0" />
-                <span>Войти в аккаунт</span>
-              </SidebarMenuButton>
-            </Link>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {account}
 
         <p className="px-2 text-sm text-neutral-400">© 2026 Velora</p>
       </SidebarFooter>

@@ -62,7 +62,7 @@ export default function AboutPage() {
 
             <div className="mt-10 flex flex-wrap gap-4">
               <Link
-                href="/"
+                href="/catalog"
                 className="inline-flex items-center gap-3 rounded-full bg-black px-7 py-4 text-sm font-medium text-white transition hover:bg-neutral-800"
               >
                 Перейти в каталог
@@ -173,7 +173,7 @@ export default function AboutPage() {
             </div>
 
             <Link
-              href="/"
+              href="/catalog"
               className="mt-10 inline-flex w-fit items-center gap-3 text-sm font-medium text-white transition hover:text-neutral-300"
             >
               Начать покупки
@@ -224,7 +224,7 @@ export default function AboutPage() {
           </p>
 
           <Link
-            href="/"
+            href="/catalog"
             className="mt-10 inline-flex items-center gap-3 rounded-full bg-black px-8 py-4 text-sm font-medium text-white transition hover:bg-neutral-800"
           >
             Перейти в магазин

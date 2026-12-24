@@ -313,7 +313,7 @@ export default function SupportPage() {
       <footer className="border-t border-neutral-200">
         <div className="mx-auto flex max-w-screen-2xl flex-col justify-between gap-4 px-5 py-8 text-sm text-neutral-400 sm:flex-row sm:items-center sm:px-8">
           <Link
-            href="/home"
+            href="/catalog"
             className="text-lg font-black tracking-[0.2em] text-black"
           >
             VELORA

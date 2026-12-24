@@ -11,14 +11,6 @@ export function ProductPageSkeleton() {
       className="min-h-screen overflow-x-clip bg-neutral-50 pb-16"
     >
       <div className="mx-auto max-w-[1440px] px-3 py-6 sm:px-6 lg:px-8">
-        <div className="mb-5 flex flex-wrap items-center gap-2">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-4 w-2" />
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-4 w-2" />
-          <Skeleton className="h-4 w-40" />
-        </div>
-
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px] lg:gap-6">
           <section className="min-w-0">
             <div className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-8">

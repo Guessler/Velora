@@ -6,7 +6,7 @@ export function HeaderSkeleton() {
     <header className="w-full border-b border-neutral-200 bg-white">
       <div className="mx-auto flex h-24 max-w-screen-2xl items-center justify-between gap-10 px-6">
         <Link
-          href="/"
+          href="/catalog"
           className="shrink-0 text-2xl font-bold tracking-[0.2em] text-black"
         >
           VELORA
