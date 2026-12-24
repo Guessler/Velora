@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 
 import { getCookieHeader } from "./session";
+import { getSignInPath } from "./redirects";
 
 const AUTH_SERVICE_URL =
   process.env.AUTH_SERVICE_URL ?? "http://localhost:3100";
@@ -12,6 +13,7 @@ export type AuthUser = {
   email: string;
   name: string | null;
   role: "CUSTOMER" | "SELLER" | "ADMIN";
+  createdAt?: string;
 };
 
 /**
@@ -47,7 +49,7 @@ export async function requireSession(next = "/"): Promise<AuthUser> {
   const user = await getSession();
 
   if (!user) {
-    redirect(`/auth/sign-in?next=${encodeURIComponent(next)}`);
+    redirect(getSignInPath(next));
   }
 
   return user;

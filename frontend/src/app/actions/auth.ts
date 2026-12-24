@@ -8,6 +8,7 @@ import {
 } from "@/lib/definitions";
 import { createSession, deleteSession, getRefreshToken } from "@/lib/session";
 import { requestRefresh } from "@/lib/auth-refresh";
+import { appendSearchParams, getSafeRedirectPath, getSignInPath } from "@/lib/redirects";
 
 const AUTH_SERVICE_URL =
   process.env.AUTH_SERVICE_URL ?? "http://localhost:3100";
@@ -16,6 +17,11 @@ export async function signup(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const nextValue = formData.get("next");
+  const next = getSafeRedirectPath(
+    typeof nextValue === "string" ? nextValue : null,
+  );
+
   const parsed = SignupFormSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -47,13 +53,18 @@ export async function signup(
     return { message: "Сервер недоступен. Попробуйте позже." };
   }
 
-  redirect("/auth/sign-in");
+  redirect(getSignInPath(next, { registered: "1" }));
 }
 
 export async function signin(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const nextValue = formData.get("next");
+  const next = getSafeRedirectPath(
+    typeof nextValue === "string" ? nextValue : null,
+  );
+
   const parsed = SigninFormSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -105,7 +116,7 @@ export async function signin(
     return { message: "Сервер недоступен. Попробуйте позже." };
   }
 
-  redirect("/");
+  redirect(appendSearchParams(next, { signedIn: "1" }));
 }
 
 export async function refresh(): Promise<void> {
@@ -143,5 +154,5 @@ export async function logout(): Promise<void> {
   }
 
   await deleteSession();
-  redirect("/auth/sign-in");
+  redirect("/auth/sign-in?signedOut=1");
 }

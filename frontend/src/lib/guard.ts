@@ -1,30 +1,31 @@
 import "server-only";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { decrypt } from "./session";
 
-export type UserRole = "CUSTOMER" | "ADMIN" | "SELLER";
+import { getSession, type AuthUser } from "./dal";
+import { getSignInPath } from "./redirects";
 
-export async function requireRole(allowedRoles: UserRole[]) {
-  const store = await cookies();
-  const token = store.get("access_token")?.value;
+export type UserRole = AuthUser["role"];
 
-  if (!token) {
-    redirect("/login");
+/**
+ * Проверяет сессию и роль пользователя.
+ *
+ * Роль берётся из `/user/me`, а не из JWT: так источник правды один,
+ * а просроченный токен не считается валидной сессией.
+ */
+export async function requireRole(
+  allowedRoles: UserRole[],
+  next = "/",
+): Promise<AuthUser> {
+  const user = await getSession();
+
+  if (!user) {
+    redirect(getSignInPath(next));
   }
 
-  const payload = await decrypt(token);
-
-  if (!payload) {
-    redirect("/login");
-  }
-
-  const role = payload.role as UserRole;
-
-  if (!allowedRoles.includes(role)) {
+  if (!allowedRoles.includes(user.role)) {
     redirect("/403");
   }
 
-  return payload;
+  return user;
 }

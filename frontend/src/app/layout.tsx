@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { ApolloWrapper } from "./ApolloWrapper";
+import { AppToaster, RouteToasts } from "@/components/toasts";
+import { PerformanceMeasureGuard } from "@/components/dev/performance-measure-guard";
 import { Inter } from "next/font/google";
 
 const inter = Inter({
@@ -18,7 +21,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.className} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        <PerformanceMeasureGuard />
         <ApolloWrapper>{children}</ApolloWrapper>
+        <Suspense fallback={null}>
+          <RouteToasts />
+        </Suspense>
+        <AppToaster />
       </body>
     </html>
   );

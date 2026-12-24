@@ -6,9 +6,15 @@ import { Input } from "../ui/input";
 import Link from "next/link";
 import { useActionState } from "react";
 import { signin } from "@/app/actions/auth";
+import { authToasts } from "@/components/toasts";
+import { useToastOnMessage } from "@/hooks/use-toast-on-message";
+import { getAuthPath } from "@/lib/redirects";
 
-export default function SignInForm() {
+export default function SignInForm({ next = "/" }: { next?: string }) {
   const [state, action, pending] = useActionState(signin, undefined);
+
+  useToastOnMessage(state?.message, authToasts.failed);
+
   return (
     <Aurora className="min-h-screen w-full flex items-center justify-center bg-neutral-950 px-0 py-0 sm:px-6 sm:py-10">
       <div className="w-full max-w-6xl mx-auto">
@@ -24,6 +30,8 @@ export default function SignInForm() {
           </div>
 
           <form action={action} className="flex flex-col gap-5">
+            <input type="hidden" name="next" value={next} />
+
             <Input
               placeholder="Почта"
               id="email"
@@ -99,7 +107,7 @@ export default function SignInForm() {
             <p className="text-center text-base text-white/50 mt-5">
               Еще нет аккаунта?{" "}
               <Link
-                href="/auth/sign-up"
+                href={getAuthPath("/auth/sign-up", next)}
                 className="text-white font-semibold hover:underline underline-offset-4"
               >
                 Зарегистрироваться

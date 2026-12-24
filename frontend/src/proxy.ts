@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodeJwt } from "jose";
 import { requestRefresh, type RefreshResult } from "@/lib/auth-refresh";
+import { getSafeRedirectPath, getSignInPath } from "@/lib/redirects";
 
 const ACCESS = "access_token";
 const REFRESH = "refresh_token";
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60;
 
-const PROTECTED = ["/profile", "/seller", "/admin", "/"];
+const PROTECTED = ["/profile", "/seller", "/admin"];
 const AUTH_PAGES = ["/auth/sign-in", "/auth/sign-up"];
 
 const pending = new Map<string, Promise<RefreshResult>>();
@@ -33,7 +34,10 @@ const cookie = (maxAge: number) => ({
 });
 
 function signIn(request: NextRequest): NextResponse {
-  const response = NextResponse.redirect(new URL("/auth/sign-in", request.url));
+  const { pathname, search } = request.nextUrl;
+  const response = NextResponse.redirect(
+    new URL(getSignInPath(`${pathname}${search}`), request.url),
+  );
 
   response.cookies.set(ACCESS, "", cookie(0));
   response.cookies.set(REFRESH, "", cookie(0));
@@ -62,9 +66,13 @@ export async function proxy(request: NextRequest) {
   const authorized = isAccessValid(access);
 
   if (matches(pathname, AUTH_PAGES)) {
-    return authorized
-      ? NextResponse.redirect(new URL("/", request.url))
-      : NextResponse.next();
+    if (!authorized) {
+      return NextResponse.next();
+    }
+
+    const next = getSafeRedirectPath(request.nextUrl.searchParams.get("next"));
+
+    return NextResponse.redirect(new URL(next, request.url));
   }
 
   if (!matches(pathname, PROTECTED) || authorized) {
@@ -103,7 +111,6 @@ export const config = {
     "/profile/:path*",
     "/seller/:path*",
     "/admin/:path*",
-    "/",
     "/auth/sign-in",
     "/auth/sign-up",
   ],
