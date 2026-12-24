@@ -22,8 +22,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from "@/helpers/price-formatter";
+import {
+  getDiscountedPrice,
+  normalizeDiscount,
+} from "@/helpers/discount";
 import { formatDate } from "@/helpers/date-formatter";
 import { ProductPageSkeleton } from "@/components/skeletons/ProductPageSkeleton";
+import { useBreadcrumbLabel } from "@/components/ui/auto-breadcrumbs";
 
 
 
@@ -35,6 +40,8 @@ export default function ProductPage() {
   }>(GET_PRODUCT, {
     variables: { id },
   });
+
+  useBreadcrumbLabel(data?.product?.title);
 
   const [activeImage, setActiveImage] = useState(0);
   const [liked, setLiked] = useState(false);
@@ -73,12 +80,16 @@ export default function ProductPage() {
 
   const product = data.product;
 
-  const images = [...(product.images ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0)
-  );
+  const images = [...(product.images ?? [])].sort((a, b) => {
+    const positionDiff = (a.position ?? 0) - (b.position ?? 0);
+    if (positionDiff !== 0) return positionDiff;
+    return a.id.localeCompare(b.id);
+  });
 
   const currentImage = images[activeImage]?.url;
-  const hasDiscount = Number(product.discount) > 0;
+  const discount = normalizeDiscount(product.discount);
+  const hasDiscount = discount > 0;
+  const finalPrice = getDiscountedPrice(product.price, product.discount);
   const inStock = product.count > 0;
 
   const changeImage = (direction: number) => {
@@ -90,20 +101,6 @@ export default function ProductPage() {
   return (
     <main className="min-h-screen overflow-x-clip bg-neutral-50 pb-16">
       <div className="mx-auto max-w-[1440px] px-3 py-6 sm:px-6 lg:px-8">
-
-        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-neutral-400 sm:text-sm">
-          <span className="cursor-pointer transition hover:text-violet-600">
-            Главная
-          </span>
-          <span>/</span>
-          <span className="cursor-pointer transition hover:text-violet-600">
-            Каталог
-          </span>
-          <span>/</span>
-          <span className="max-w-[200px] truncate text-neutral-800">
-            {product.title}
-          </span>
-        </div>
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px] lg:gap-6">
 
@@ -127,7 +124,7 @@ export default function ProductPage() {
 
                 {hasDiscount && (
                   <Badge className="absolute left-4 top-4 z-20 rounded-lg bg-red-500 px-3 py-1.5 text-sm font-bold text-white hover:bg-red-500">
-                    −{product.discount}%
+                    −{discount}%
                   </Badge>
                 )}
 
@@ -191,7 +188,7 @@ export default function ProductPage() {
                     }`}
                   >
                     <img
-                      src={image.url}
+                      src={image.url ?? undefined}
                       alt={`${product.title} — фото ${index + 1}`}
                       className="h-full w-full object-contain"
                     />
@@ -286,7 +283,7 @@ export default function ProductPage() {
                 <div className="flex items-center justify-between gap-3 py-3 text-sm">
                   <span className="text-neutral-500">Скидка</span>
                   <span className="font-medium text-neutral-900">
-                    {hasDiscount ? `${product.discount}%` : "Нет"}
+                    {hasDiscount ? `${discount}%` : "Нет"}
                   </span>
                 </div>
 
@@ -306,13 +303,19 @@ export default function ProductPage() {
 
               <div className="mt-3 flex flex-wrap items-baseline gap-2">
                 <span className="text-3xl font-extrabold tracking-tight text-neutral-900">
-                  {formatPrice(product.price)}
+                  {formatPrice(finalPrice)}
                 </span>
 
                 {hasDiscount && (
-                  <Badge className="bg-red-50 text-red-600 hover:bg-red-50">
-                    −{product.discount}%
-                  </Badge>
+                  <>
+                    <span className="text-base text-neutral-400 line-through">
+                      {formatPrice(product.price)}
+                    </span>
+
+                    <Badge className="bg-red-50 text-red-600 hover:bg-red-50">
+                      −{discount}%
+                    </Badge>
+                  </>
                 )}
               </div>
 
@@ -473,8 +476,14 @@ export default function ProductPage() {
             <div className="min-w-0 rounded-xl border border-neutral-100 bg-neutral-50 p-4">
               <p className="text-xs text-neutral-500">Цена</p>
               <p className="mt-1 text-sm font-semibold text-neutral-900">
-                {formatPrice(product.price)}
+                {formatPrice(finalPrice)}
               </p>
+
+              {hasDiscount && (
+                <p className="text-xs text-neutral-400 line-through">
+                  {formatPrice(product.price)}
+                </p>
+              )}
             </div>
 
             <div className="min-w-0 rounded-xl border border-neutral-100 bg-neutral-50 p-4">

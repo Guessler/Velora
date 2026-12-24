@@ -10,6 +10,16 @@ export const CREATE_PRODUCT = gql`
       count
       grade
       sellerId
+      brandId
+      categoryId
+      brand {
+        id
+        name
+      }
+      category {
+        id
+        name
+      }
       price
       discount
       createdAt

@@ -8,10 +8,24 @@ import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import Heart from "@/assets/svg/heart";
 import { ShoppingCart, Star, Wallet } from "lucide-react";
 import { ProductDto } from "@/types/product.dto";
+import { formatPrice } from "@/helpers/price-formatter";
+import {
+  getDiscountedPrice,
+  normalizeDiscount,
+} from "@/helpers/discount";
 import Link from "next/link";
 
 const CardProduct = ({ data }: { data: ProductDto }) => {
   const [liked, setLiked] = useState(false);
+
+  const discount = normalizeDiscount(data.discount);
+  const hasDiscount = discount > 0;
+  const finalPrice = getDiscountedPrice(data.price, data.discount);
+  const coverImage = [...(data.images ?? [])].sort((a, b) => {
+    const positionDiff = (a.position ?? 0) - (b.position ?? 0);
+    if (positionDiff !== 0) return positionDiff;
+    return a.id.localeCompare(b.id);
+  })[0];
 
   const handleLike = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -27,9 +41,9 @@ const CardProduct = ({ data }: { data: ProductDto }) => {
         <div className="absolute -left-10 -top-10 size-24 rounded-full bg-violet-300/30 blur-2xl sm:size-32" />
         <div className="absolute -bottom-10 -right-10 size-24 rounded-full bg-violet-400/20 blur-2xl sm:size-32" />
 
-        {data.discount && (
+        {hasDiscount && (
           <Badge className="absolute left-2 top-2 z-10 rounded-md bg-red-500 px-2 py-1 text-[10px] font-bold text-white hover:bg-red-500 sm:left-2.5 sm:top-2.5 sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-base">
-            −{data.discount}%
+            −{discount}%
           </Badge>
         )}
 
@@ -37,9 +51,9 @@ const CardProduct = ({ data }: { data: ProductDto }) => {
           href={`/product/${data.id}`}
           className="absolute inset-0 z-0 flex items-center justify-center p-3 sm:p-5"
         >
-          {data.images?.[0]?.url ? (
+          {coverImage?.url ? (
             <img
-              src={data.images[0].url}
+              src={coverImage.url}
               alt={data.title}
               loading="lazy"
               className="h-full w-full object-contain drop-shadow-xl transition-transform duration-300 hover:scale-105"
@@ -101,12 +115,14 @@ const CardProduct = ({ data }: { data: ProductDto }) => {
               <Wallet className="size-4 shrink-0 text-neutral-500 sm:size-5" />
 
               <span className="text-base font-bold tracking-tight text-neutral-900 sm:text-2xl">
-                {data.price}
+                {formatPrice(finalPrice)}
               </span>
 
-              <span className="text-xs text-neutral-400 line-through sm:text-base">
-                808 ₽
-              </span>
+              {hasDiscount && (
+                <span className="text-xs text-neutral-400 line-through sm:text-base">
+                  {formatPrice(data.price)}
+                </span>
+              )}
             </div>
           </CardHeader>
         </Link>

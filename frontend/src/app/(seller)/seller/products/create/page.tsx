@@ -1,91 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { ImagePlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ImagePlus } from "lucide-react";
-import { useMutation } from "@apollo/client/react";
-import { CREATE_PRODUCT } from "@/graphql/mutations/product";
 import { ImageUploader } from "@/components/ui/image-uploader";
-
-const API_URL = (
-  process.env.NEXT_PUBLIC_GRAPHQL_URL ?? "http://localhost:3101/graphql"
-).replace(/\/graphql$/, "");
-
-async function uploadImages(files: File[]): Promise<string[]> {
-  const body = new FormData();
-  files.forEach((file) => body.append("files", file));
-
-  const response = await fetch(`${API_URL}/storage/upload`, {
-    method: "POST",
-    body,
-    credentials: "include",
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok || !Array.isArray(data?.keys)) {
-    const message = Array.isArray(data?.message)
-      ? data.message.join(", ")
-      : data?.message;
-
-    throw new Error(message ?? "Не удалось загрузить изображения");
-  }
-
-  return data.keys as string[];
-}
+import { useCreateProductForm } from "@/hooks/use-create-product-form";
+import { formatPrice } from "@/helpers/price-formatter";
+import {
+  getDiscountAmount,
+  getDiscountedPrice,
+  normalizeDiscount,
+} from "@/helpers/discount";
 
 export default function CreatePage() {
-  const [images, setImages] = useState<File[]>([]);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const {
+    register,
+    watch,
+    errors,
+    onSubmit,
+    images,
+    setImages,
+    isSubmitting,
+    isUploading,
+    brands,
+    categories,
+    optionsLoading,
+    optionsError,
+  } = useCreateProductForm();
 
-  const [createProduct, { loading, error }] = useMutation(CREATE_PRODUCT);
+  const price = Number(watch("price")) || 0;
+  const discount = normalizeDiscount(watch("discount"));
+  const finalPrice = getDiscountedPrice(price, discount);
+  const discountAmount = getDiscountAmount(price, discount);
 
   const inputClassName =
     "w-full h-14 px-4 text-base text-gray-900 placeholder:text-gray-400 bg-white border border-gray-300 rounded-xl shadow-sm focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-gray-200";
 
+  const selectClassName =
+    "w-full h-14 px-4 text-base text-gray-900 bg-white border border-gray-300 rounded-xl shadow-sm outline-none transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400";
+
   const labelClassName = "text-sm font-semibold text-gray-800";
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const form = new FormData(e.currentTarget);
-
-    if (images.length === 0) {
-      alert("Добавьте хотя бы одну фотографию товара");
-      return;
-    }
-
-    setUploadError(null);
-    setUploading(true);
-
-    try {
-      const imageKeys = await uploadImages(images);
-
-      await createProduct({
-        variables: {
-          input: {
-            title: form.get("title"),
-            description: form.get("description"),
-            count: Number(form.get("count")),
-            price: Number(form.get("price")),
-            discount: form.get("discount")
-              ? Number(form.get("discount"))
-              : null,
-            imageKeys,
-          },
-        },
-      });
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : "Не удалось создать товар",
-      );
-      console.error(err);
-    } finally {
-      setUploading(false);
-    }
-  };
+  const fieldError = (message?: string) =>
+    message ? <p className="text-sm text-red-500">{message}</p> : null;
 
   return (
     <div className="w-full max-w-screen-2xl mx-auto p-4 sm:p-8">
@@ -100,7 +57,7 @@ export default function CreatePage() {
       </div>
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={onSubmit}
         className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-8 rounded-3xl border border-gray-200 bg-white p-5 sm:p-8 lg:p-10 shadow-sm"
       >
         <div className="flex flex-col gap-3">
@@ -128,12 +85,15 @@ export default function CreatePage() {
 
             <Input
               id="title"
-              name="title"
               type="text"
               placeholder="Например, Футболка Oversize"
-              required
               className={inputClassName}
+              {...register("title", {
+                required: "Укажите название товара",
+              })}
             />
+
+            {fieldError(errors.title?.message)}
           </div>
 
           <div className="space-y-2">
@@ -143,12 +103,80 @@ export default function CreatePage() {
 
             <textarea
               id="description"
-              name="description"
               placeholder="Расскажите подробнее о товаре..."
               rows={6}
               className="w-full min-h-36 resize-y rounded-xl border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200"
+              {...register("description", {
+                required: "Добавьте описание товара",
+              })}
             />
+
+            {fieldError(errors.description?.message)}
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-2">
+              <label htmlFor="brandId" className={labelClassName}>
+                Бренд
+              </label>
+
+              <select
+                id="brandId"
+                className={selectClassName}
+                disabled={optionsLoading}
+                {...register("brandId", {
+                  required: "Выберите бренд",
+                })}
+              >
+                <option value="">
+                  {optionsLoading ? "Загрузка брендов..." : "Выберите бренд"}
+                </option>
+
+                {brands.map((brand) => (
+                  <option key={brand.id} value={brand.id}>
+                    {brand.name}
+                  </option>
+                ))}
+              </select>
+
+              {fieldError(errors.brandId?.message)}
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="categoryId" className={labelClassName}>
+                Категория
+              </label>
+
+              <select
+                id="categoryId"
+                className={selectClassName}
+                disabled={optionsLoading}
+                {...register("categoryId", {
+                  required: "Выберите категорию",
+                })}
+              >
+                <option value="">
+                  {optionsLoading
+                    ? "Загрузка категорий..."
+                    : "Выберите категорию"}
+                </option>
+
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+
+              {fieldError(errors.categoryId?.message)}
+            </div>
+          </div>
+
+          {optionsError && (
+            <p className="text-sm text-red-500">
+              Не удалось загрузить бренды или категории: {optionsError.message}
+            </p>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="space-y-2">
@@ -158,30 +186,46 @@ export default function CreatePage() {
 
               <Input
                 id="count"
-                name="count"
                 type="number"
                 min="0"
                 placeholder="100"
-                required
                 className={inputClassName}
+                {...register("count", {
+                  valueAsNumber: true,
+                  required: "Укажите количество товара",
+                  min: {
+                    value: 0,
+                    message: "Количество не может быть отрицательным",
+                  },
+                })}
               />
+
+              {fieldError(errors.count?.message)}
             </div>
 
             <div className="space-y-2">
               <label htmlFor="price" className={labelClassName}>
-                Цена товара, ₽
+                Цена товара без скидки, ₽
               </label>
 
               <Input
                 id="price"
-                name="price"
                 type="number"
                 min="0"
-                step="0.01"
+                step="1"
                 placeholder="2490"
-                required
                 className={inputClassName}
+                {...register("price", {
+                  valueAsNumber: true,
+                  required: "Укажите цену товара",
+                  min: {
+                    value: 0,
+                    message: "Цена не может быть отрицательной",
+                  },
+                })}
               />
+
+              {fieldError(errors.price?.message)}
             </div>
           </div>
 
@@ -192,31 +236,59 @@ export default function CreatePage() {
 
             <Input
               id="discount"
-              name="discount"
               type="number"
               min="0"
               max="100"
               placeholder="Например, 15"
               className={inputClassName}
+              {...register("discount", {
+                setValueAs: (value) =>
+                  value === "" || value == null ? null : Number(value),
+                min: {
+                  value: 0,
+                  message: "Скидка не может быть отрицательной",
+                },
+                max: {
+                  value: 100,
+                  message: "Скидка не может быть больше 100%",
+                },
+              })}
             />
+
+            {fieldError(errors.discount?.message)}
           </div>
 
-          {(uploadError || error) && (
-            <p className="text-sm text-red-500">
-              {uploadError ?? `Не удалось создать товар: ${error?.message}`}
-            </p>
+          {price > 0 && (
+            <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium text-neutral-600">
+                  Цена со скидкой
+                </span>
+
+                <span className="text-xl font-extrabold tracking-tight text-neutral-900">
+                  {formatPrice(finalPrice)}
+                </span>
+              </div>
+
+              {discountAmount > 0 && (
+                <p className="mt-1 text-xs text-neutral-500">
+                  Старая цена {formatPrice(price)} · скидка {discount}% (
+                  {formatPrice(discountAmount)})
+                </p>
+              )}
+            </div>
           )}
 
           <div className="pt-3 mt-auto">
             <Button
               type="submit"
-              disabled={loading || uploading || images.length === 0}
+              disabled={isSubmitting || optionsLoading}
               className="w-full h-14 text-base font-semibold rounded-xl"
             >
               <ImagePlus className="w-5 h-5 mr-2" />
-              {uploading
+              {isUploading
                 ? "Загрузка изображений..."
-                : loading
+                : isSubmitting
                   ? "Создание товара..."
                   : "Создать товар"}
             </Button>

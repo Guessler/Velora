@@ -17,6 +17,7 @@ export const GET_PRODUCT = gql`
       images {
         id
         key
+        position
         url
       }
     }

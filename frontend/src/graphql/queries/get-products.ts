@@ -1,8 +1,8 @@
 import { gql } from "@apollo/client";
 
 export const GET_PRODUCTS = gql`
-  query GetProducts {
-    products {
+  query GetProducts($limit: Int!, $offset: Int!) {
+    products(limit: $limit, offset: $offset) {
       id
       title
       titleEn
@@ -17,6 +17,7 @@ export const GET_PRODUCTS = gql`
       images {
         id
         key
+        position
         url
       }
     }
