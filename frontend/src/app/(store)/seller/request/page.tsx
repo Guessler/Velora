@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,11 +18,19 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { createSellerApplication } from "@/app/actions/seller";
+import { sellerToasts } from "@/components/toasts";
+
 type SellerType = "SELF_EMPLOYED" | "SOLE_PROPRIETOR" | "LEGAL_ENTITY";
 
 export default function SellerRequestPage() {
+  const router = useRouter();
+
   const [sellerType, setSellerType] =
     useState<SellerType>("SELF_EMPLOYED");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -57,8 +66,44 @@ export default function SellerRequestPage() {
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    // Здесь подключается отправка заявки на backend.
-    // Например: await createSellerApplication({ ...formData, sellerType });
+    if (submitting) {
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError(null);
+
+    startTransition(async () => {
+      try {
+        const result = await createSellerApplication({
+          ...formData,
+          sellerType,
+        });
+
+        if (result?.ok) {
+          sellerToasts.requestSent();
+          router.push("/profile");
+          return;
+        }
+
+        const detail = result?.errors
+          ? Object.values(result.errors)
+              .flatMap((messages) => messages ?? [])
+              .find(Boolean)
+          : undefined;
+
+        const message =
+          detail ?? result?.message ?? "Не удалось отправить заявку";
+
+        setSubmitError(message);
+        sellerToasts.requestFailed(message);
+      } catch (error) {
+        setSubmitError("Не удалось отправить заявку");
+        sellerToasts.requestFailed(error);
+      } finally {
+        setSubmitting(false);
+      }
+    });
   };
 
   const inputClass =
@@ -70,7 +115,7 @@ export default function SellerRequestPage() {
     <div className="min-h-screen bg-[#fafafa]">
       <div className="mx-auto max-w-screen-2xl px-4 py-10 sm:px-6 lg:px-8">
         <Link
-          href="/home"
+          href="/catalog"
           className="mb-8 inline-flex items-center gap-2 text-sm text-neutral-500 transition hover:text-black"
         >
           <ArrowLeft size={16} />
@@ -467,16 +512,29 @@ export default function SellerRequestPage() {
           </section>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="max-w-md text-xs leading-5 text-neutral-400">
-              Отправляя заявку, вы соглашаетесь с правилами регистрации
-              продавцов на платформе Velora.
-            </p>
+            <div className="max-w-md space-y-2">
+              <p className="text-xs leading-5 text-neutral-400">
+                Отправляя заявку, вы соглашаетесь с правилами регистрации
+                продавцов на платформе Velora.
+              </p>
+
+              {submitError && (
+                <p
+                  role="alert"
+                  aria-live="polite"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-600"
+                >
+                  {submitError}
+                </p>
+              )}
+            </div>
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-950 px-7 py-4 text-sm font-medium text-white transition hover:bg-neutral-800"
+              disabled={submitting}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-950 px-7 py-4 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Отправить заявку
+              {submitting ? "Отправляем…" : "Отправить заявку"}
               <ArrowRight size={17} />
             </button>
           </div>
