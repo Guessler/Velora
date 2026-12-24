@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Brand } from './model/brand.model.js';
 import { BrandService } from './brand.service.js';
 
 describe('BrandService', () => {
@@ -6,7 +8,10 @@ describe('BrandService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [BrandService],
+      providers: [
+        BrandService,
+        { provide: getRepositoryToken(Brand), useValue: {} },
+      ],
     }).compile();
 
     service = module.get<BrandService>(BrandService);

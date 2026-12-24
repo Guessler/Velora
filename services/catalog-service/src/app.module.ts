@@ -11,6 +11,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { JwtModule } from '@nestjs/jwt';
 import awsConfig from './config/aws.config.js';
 import { ConfigModule } from '@nestjs/config';
+import { SellerApplicationModule } from './seller-application/seller-application.module.js';
 @Module({
   imports: [
     GraphQLModule.forRoot<ApolloDriverConfig>({
@@ -47,6 +48,7 @@ import { ConfigModule } from '@nestjs/config';
     CategoryModule,
     BrandModule,
     StorageModule,
+    SellerApplicationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

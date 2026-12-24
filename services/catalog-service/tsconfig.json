@@ -18,5 +18,6 @@
     "strict": true,
     "strictPropertyInitialization": false,
     "types": ["vitest/globals", "node", "express"]
-  }
+  },
+  "exclude": ["node_modules", "src/seller-application/create"]
 }

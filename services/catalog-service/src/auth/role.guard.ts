@@ -18,7 +18,7 @@ export interface AuthUser {
 export type AuthRequest = {
   cookies?: Record<string, string | undefined>;
   headers: { authorization?: string };
-  user?: Record<string, unknown>;
+  user?: AuthUser;
 };
 
 function readAccessToken(request: AuthRequest): string | undefined {
@@ -44,8 +44,16 @@ export function assertOwner(
   }
 }
 
+function getRequest(context: ExecutionContext): AuthRequest {
+  if (context.getType<'graphql' | 'http'>() === 'graphql') {
+    return GqlExecutionContext.create(context).getContext().req as AuthRequest;
+  }
+
+  return context.switchToHttp().getRequest<AuthRequest>();
+}
+
 /**
- * Проверяет access-токен на каждом защищённом resolver'е.
+ * Проверяет access-токен на каждом защищённом resolver'е и REST-контроллере.
  * Обновлением токена занимается только Next-proxy; здесь только валидация.
  */
 @Injectable()
@@ -61,8 +69,7 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    const request = GqlExecutionContext.create(context).getContext()
-      .req as AuthRequest;
+    const request = getRequest(context);
     const token = readAccessToken(request);
 
     if (!token) {
